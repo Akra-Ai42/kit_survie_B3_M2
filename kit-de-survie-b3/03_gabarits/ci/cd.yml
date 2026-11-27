@@ -1,0 +1,40 @@
+# C19 : Livraison continue : packaging (image Docker) puis livraison,
+# uniquement si la CI et le packaging ont réussi.
+# Point de départ à adapter : nom de l'image, registre, environnement de recette.
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  package:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Connexion au registre
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build et push de l'image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+
+  deliver:
+    needs: package          # la livraison n'a lieu qu'après un packaging validé
+    runs-on: ubuntu-latest
+    environment: recette
+    steps:
+      - name: Déploiement en recette
+        run: echo "Déployer ghcr.io/${{ github.repository }}:${{ github.sha }} sur l'environnement de recette"

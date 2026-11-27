@@ -1,0 +1,6 @@
+.env
+06_kit-technique/data/*
+!06_kit-technique/data/.gitkeep
+__pycache__/
+*.pyc
+.DS_Store

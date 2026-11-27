@@ -1,0 +1,40 @@
+# C12 / C13 : Chaîne de livraison continue du modèle :
+# test des données -> entraînement -> évaluation -> validation -> pull request avec le rapport.
+# Point de départ à adapter : scripts, seuils, chemins.
+name: Model pipeline
+
+on:
+  push:
+    paths: ["data/**", "src/model/**"]
+  workflow_dispatch:      # déclenchement manuel (ex. réentraînement)
+
+jobs:
+  train-and-validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Test des données
+        run: pytest tests/data
+      - name: Entraînement
+        run: python src/model/train.py
+      - name: Évaluation
+        run: python src/model/evaluate.py --output reports/evaluation.md
+      - name: Validation (seuil de performance)
+        run: pytest tests/model
+      - name: Pull request de livraison avec le rapport d'évaluation
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: model/${{ github.run_id }}
+          title: "Nouvelle version du modèle (run ${{ github.run_id }})"
+          body-path: reports/evaluation.md
+          add-paths: |
+            models/**
+            reports/**
